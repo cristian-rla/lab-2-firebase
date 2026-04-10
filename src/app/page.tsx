@@ -1,65 +1,178 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useState } from "react";
 
+import {
+  addDoc,
+  collection,
+  getDocs,
+  deleteDoc,
+  doc,
+  updateDoc,
+} from "firebase/firestore/lite";
+import { db } from "../firebase/firebase.config";
+
+interface Empleado {
+  id: string;
+  nombre: string;
+  correo: string;
+  rol: string;
+}
 export default function Home() {
+  const [empleado, setEmpleado] = useState<Omit<Empleado, "id">>({
+    nombre: "",
+    correo: "",
+    rol: "",
+  });
+  const [items, setItems] = useState<Empleado[]>([]);
+  useEffect(() => {
+    console.log("db instance:", db);
+    fetchItems();
+  }, []);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState<Omit<Empleado, "id">>({
+    nombre: "",
+    correo: "",
+    rol: "",
+  });
+
+  const handleAdd = async () => {
+    await addDoc(collection(db, "items"), { ...empleado });
+    setEmpleado({ nombre: "", correo: "", rol: "" });
+    fetchItems();
+  };
+  const handleDelete = async (id: string) => {
+    if (!id) return;
+    await deleteDoc(doc(db, "items", id));
+    fetchItems();
+  };
+  const handleEdit = async (id: string, editValue: Omit<Empleado, "id">) => {
+    await updateDoc(doc(db, "items", id), { ...editValue });
+    fetchItems();
+  };
+  const fetchItems = async () => {
+    const snapshot = await getDocs(collection(db, "items"));
+    console.log(
+      "Fetched items:",
+      snapshot.docs.map((doc) => doc.data()),
+    );
+    setItems(
+      snapshot.docs.map((doc) => ({
+        id: doc.id,
+        nombre: doc.data().nombre,
+        correo: doc.data().correo,
+        rol: doc.data().rol,
+      })),
+    );
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div
+      className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-
+screen p-8 pb-20 gap-16 sm:p-20"
+    >
+      <h1>NextJS Firebase</h1>
+      <label>
+        <span className="block mb-2">Nombre</span>
+        <input
+          type="text"
+          className="border-2"
+          value={empleado.nombre}
+          onChange={(e) => setEmpleado({ ...empleado, nombre: e.target.value })}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+      </label>
+      <label>
+        <span className="block mb-2">Correo</span>
+        <input
+          type="text"
+          className="border-2"
+          value={empleado.correo}
+          onChange={(e) => setEmpleado({ ...empleado, correo: e.target.value })}
+        />
+      </label>
+      <label>
+        <span className="block mb-2">Rol</span>
+        <input
+          type="text"
+          className="border-2"
+          value={empleado.rol}
+          onChange={(e) => setEmpleado({ ...empleado, rol: e.target.value })}
+        />
+      </label>
+      <button className="border p-2" onClick={handleAdd}>
+        Agregar
+      </button>
+      <ul>
+        {items.map((item: Empleado) => (
+          <li key={item.id}>
+            {editingId === item.id ? (
+              <div>
+                <input
+                  type="text"
+                  className="border-2"
+                  value={editValue.nombre}
+                  onChange={(e) =>
+                    setEditValue({ ...editValue, nombre: e.target.value })
+                  }
+                />
+                <input
+                  type="text"
+                  className="border-2"
+                  value={editValue.correo}
+                  onChange={(e) =>
+                    setEditValue({ ...editValue, correo: e.target.value })
+                  }
+                />
+                <input
+                  type="text"
+                  className="border-2"
+                  value={editValue.rol}
+                  onChange={(e) =>
+                    setEditValue({ ...editValue, rol: e.target.value })
+                  }
+                />
+              </div>
+            ) : (
+              `${item.nombre} - ${item.correo} - ${item.rol}`
+            )}
+            <button
+              className="p-2 border bg-yellow-500 text-white cursor-pointer"
+              onClick={() => {
+                if (editingId === item.id) {
+                  setEditingId(null);
+                  return;
+                }
+                setEditingId(item.id);
+                setEditValue({
+                  nombre: item.nombre,
+                  correo: item.correo,
+                  rol: item.rol,
+                });
+              }}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              {editingId === item.id ? "Cancel" : "Edit"}
+            </button>
+            {editingId === item.id && (
+              <button
+                className="p-2 border bg-green-500 text-white cursor-pointer"
+                onClick={() => {
+                  handleEdit(item.id, editValue);
+                  setEditingId(null);
+                }}
+              >
+                Save
+              </button>
+            )}
+            <button
+              className="p-2 border bg-red-500 text-white cursor-pointer"
+              onClick={() => {
+                handleDelete(item.id);
+              }}
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
